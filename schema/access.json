@@ -5,6 +5,12 @@
   "schema": {
     "columns": [
       {
+        "name": "useSubAuthId",
+        "valueType": "switch",
+        "labelKey": "plugin.cloudns-dns.access.useSubAuthId.label",
+        "default": false
+      },
+      {
         "name": "authId",
         "valueType": "text",
         "labelKey": "plugin.cloudns-dns.access.authId.label",

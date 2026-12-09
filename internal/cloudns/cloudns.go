@@ -9,11 +9,16 @@ import (
 	"github.com/certimate-go/certimate/pkg/core"
 )
 
+type AccessConfig struct {
+	AuthID       string `json:"authId"`
+	AuthPassword string `json:"authPassword"`
+	UseSubAuthID bool   `json:"useSubAuthId,omitempty"`
+}
+
 type ChallengerConfig struct {
-	AuthId                string `json:"authId"`
-	AuthPassword          string `json:"authPassword"`
-	DnsPropagationTimeout int    `json:"dnsPropagationTimeout,omitempty"`
-	DnsTTL                int    `json:"dnsTTL,omitempty"`
+	AccessConfig
+	DnsPropagationTimeout int `json:"dnsPropagationTimeout,omitempty"`
+	DnsTTL                int `json:"dnsTTL,omitempty"`
 }
 
 func NewChallenger(config *ChallengerConfig) (core.ACMEChallenger, error) {
@@ -22,7 +27,11 @@ func NewChallenger(config *ChallengerConfig) (core.ACMEChallenger, error) {
 	}
 
 	providerConfig := cloudns.NewDefaultConfig()
-	providerConfig.AuthID = config.AuthId
+	if config.UseSubAuthID {
+		providerConfig.SubAuthID = config.AuthID
+	} else {
+		providerConfig.AuthID = config.AuthID
+	}
 	providerConfig.AuthPassword = config.AuthPassword
 	if config.DnsPropagationTimeout != 0 {
 		providerConfig.PropagationTimeout = time.Duration(config.DnsPropagationTimeout) * time.Second
