@@ -11,6 +11,7 @@ import (
 
 	"github.com/certimate-go/certimate/pkg/core"
 	"github.com/certimate-go/certimate/pkg/core/accesschecker"
+	"github.com/certimate-go/plugin-provider-cloudns-dns-acmedns01challenger/internal/cloudns"
 )
 
 type (
@@ -24,10 +25,7 @@ type checker struct {
 	baseURL string
 }
 
-type checkConfig struct {
-	AuthId       string
-	AuthPassword string
-}
+type checkConfig cloudns.AccessConfig
 
 var _ Provider = (*checker)(nil)
 
@@ -89,27 +87,25 @@ func parseConfig(config map[string]any) (*checkConfig, error) {
 		return nil, fmt.Errorf("%w: config is not serializable", core.ErrAccessCheckConfigInvalid)
 	}
 
-	var wire accessConfig
-	if err := json.Unmarshal(data, &wire); err != nil {
+	var cfg checkConfig
+	if err := json.Unmarshal(data, &cfg); err != nil {
 		return nil, fmt.Errorf("%w: config fields are malformed", core.ErrAccessCheckConfigInvalid)
 	}
 
-	cfg := &checkConfig{
-		AuthId:       strings.TrimSpace(wire.AuthId),
-		AuthPassword: strings.TrimSpace(wire.AuthPassword),
-	}
-	if cfg.AuthId == "" {
+	cfg.AuthID = strings.TrimSpace(cfg.AuthID)
+	cfg.AuthPassword = strings.TrimSpace(cfg.AuthPassword)
+	if cfg.AuthID == "" {
 		return nil, fmt.Errorf("%w: authId is required", core.ErrAccessCheckConfigInvalid)
 	}
 	if cfg.AuthPassword == "" {
 		return nil, fmt.Errorf("%w: authPassword is required", core.ErrAccessCheckConfigInvalid)
 	}
 
-	return cfg, nil
+	return &cfg, nil
 }
 
 func (c *checkConfig) redact() []string {
-	return []string{c.AuthId, c.AuthPassword}
+	return []string{c.AuthID, c.AuthPassword}
 }
 
 func (c *checker) newProbe(ctx context.Context, cfg *checkConfig) (*http.Request, error) {
@@ -118,7 +114,11 @@ func (c *checker) newProbe(ctx context.Context, cfg *checkConfig) (*http.Request
 		return nil, err
 	}
 	q := u.Query()
-	q.Set("auth-id", cfg.AuthId)
+	if cfg.UseSubAuthID {
+		q.Set("sub-auth-id", cfg.AuthID)
+	} else {
+		q.Set("auth-id", cfg.AuthID)
+	}
 	q.Set("auth-password", cfg.AuthPassword)
 	u.RawQuery = q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
@@ -191,9 +191,4 @@ func (c *checker) classify(status int, body []byte, diagnostics []string, cfg *c
 	default:
 		return remoteResult(diagnostics, status, secrets, "no credential verdict")
 	}
-}
-
-type accessConfig struct {
-	AuthId       string `json:"authId"`
-	AuthPassword string `json:"authPassword"`
 }

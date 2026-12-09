@@ -63,29 +63,43 @@ func TestChecker_Check_ConfigInvalid(t *testing.T) {
 }
 
 func TestChecker_Check_Passes(t *testing.T) {
-	all := serve(t, http.StatusOK, passBody())
-	result, err := newTestChecker(t, all.server).Check(context.Background(), validConfig())
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertResult(t, result, core.AccessCheckStatusPassed, "", core.AccessCheckItemStatusPassed, core.AccessCheckItemStatusPassed)
-	assertDiagnostics(t, result, hostOf(all.server.URL), "HTTP 200", "credential accepted", "permissions on specific resources were not checked")
-	assertNoSecrets(t, result)
-	if len(all.got) != 1 {
-		t.Fatalf("probe hits = %d, want 1", len(all.got))
-	}
-	got := all.got[0]
-	if got.method != http.MethodGet {
-		t.Fatalf("method = %q", got.method)
-	}
-	if got.path != "/login.json" {
-		t.Fatalf("path = %q, want /login.json", got.path)
-	}
-	q := url.Values{}
-	q.Set("auth-id", valAuthId)
-	q.Set("auth-password", valAuthPassword)
-	if got.rawQuery != q.Encode() {
-		t.Fatalf("query = %q", got.rawQuery)
+	for _, tc := range []struct {
+		parameter string
+		subUser   bool
+	}{
+		{"auth-id", false},
+		{"sub-auth-id", true},
+	} {
+		t.Run(tc.parameter, func(t *testing.T) {
+			all := serve(t, http.StatusOK, passBody())
+			config := validConfig()
+			if tc.subUser {
+				config["useSubAuthId"] = true
+			}
+			result, err := newTestChecker(t, all.server).Check(context.Background(), config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertResult(t, result, core.AccessCheckStatusPassed, "", core.AccessCheckItemStatusPassed, core.AccessCheckItemStatusPassed)
+			assertDiagnostics(t, result, hostOf(all.server.URL), "HTTP 200", "credential accepted", "permissions on specific resources were not checked")
+			assertNoSecrets(t, result)
+			if len(all.got) != 1 {
+				t.Fatalf("probe hits = %d, want 1", len(all.got))
+			}
+			got := all.got[0]
+			if got.method != http.MethodGet {
+				t.Fatalf("method = %q", got.method)
+			}
+			if got.path != "/login.json" {
+				t.Fatalf("path = %q, want /login.json", got.path)
+			}
+			q := url.Values{}
+			q.Set(tc.parameter, valAuthId)
+			q.Set("auth-password", valAuthPassword)
+			if got.rawQuery != q.Encode() {
+				t.Fatalf("query = %q", got.rawQuery)
+			}
+		})
 	}
 }
 

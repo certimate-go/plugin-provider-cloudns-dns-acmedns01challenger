@@ -22,11 +22,6 @@ import (
 	chlgimpl "github.com/certimate-go/plugin-provider-cloudns-dns-acmedns01challenger/internal/cloudns"
 )
 
-type accessConfig struct {
-	AuthId       string `json:"authId"`
-	AuthPassword string `json:"authPassword"`
-}
-
 type server struct {
 	mu         sync.Mutex
 	challenger core.ACMEChallenger
@@ -87,16 +82,14 @@ func newChallenger(req *plugin.Request, settings dnsSettings) (core.ACMEChalleng
 	if err := json.Unmarshal([]byte(req.AccessConfigJSON), &access); err != nil {
 		return nil, fmt.Errorf("invalid DNS access configuration: %w", err)
 	}
-	var credentials accessConfig
+	var credentials chlgimpl.AccessConfig
 	if err := xmaps.Populate(access, &credentials); err != nil {
 		return nil, fmt.Errorf("failed to populate provider access config: %w", err)
 	}
 
 	provider, err := chlgimpl.NewChallenger(&chlgimpl.ChallengerConfig{
-		AuthId:       credentials.AuthId,
-		AuthPassword: credentials.AuthPassword,
-
-		DnsTTL: settings.TTL,
+		AccessConfig: credentials,
+		DnsTTL:       settings.TTL,
 	})
 	return provider, err
 }
